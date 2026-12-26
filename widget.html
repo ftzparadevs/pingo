@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  #stage { position: relative; width: 320px; height: 180px; }
+  /* tudo centrado em (160, 108) */
+  .c { position: absolute; left: 160px; top: 108px; translate: -50% -50%; }
+  .spring { transition: width .42s cubic-bezier(.3,1.25,.4,1), height .42s cubic-bezier(.3,1.25,.4,1),
+            transform .42s cubic-bezier(.3,1.25,.4,1), opacity .25s, border-radius .42s; }
+
+  #glass {
+    width: 76px; height: 26px; border-radius: 999px; z-index: 1;
+    background: radial-gradient(circle at 36% 24%, rgba(255,255,255,.94), rgba(255,255,255,.62) 52%, rgba(205,205,205,.68));
+    backdrop-filter: blur(10px) saturate(180%); -webkit-backdrop-filter: blur(10px) saturate(180%);
+    box-shadow: inset 0 2px 0 #fff, inset 0 -10px 18px rgba(255,255,255,.7),
+                0 0 0 1px rgba(0,0,0,.14), 0 8px 20px rgba(0,0,0,.24); /* contorno: visível em janela branca */
+    display: grid; place-items: center;
+  }
+  .face { grid-area: 1 / 1; display: flex; align-items: center; gap: 5px; opacity: 0; transition: opacity .18s; }
+  .face i { display: block; width: 5px; height: 6px; border-radius: 4px; background: #0a0a0a; }
+  #bars i { transition: height .06s linear; }
+  #think { gap: 7px; }
+  #think i { width: 7px; height: 18px; animation: beat .9s ease-in-out infinite; }
+  #think i:nth-child(2) { height: 38px; animation-delay: -.3s; }
+  #think i:nth-child(3) { animation-delay: -.15s; }
+  @keyframes beat { 50% { transform: scaleY(.5); } }
+
+  .ball { border-radius: 50%; background: #0a0a0a; z-index: 0; }
+  #ball { width: 34px; height: 34px; transform: translate(-36px, 0); }
+  .drip { width: 10px; height: 10px; opacity: 0; }
+
+  .listening #glass { width: 200px; height: 58px; transform: scale(calc(1 + var(--v, 0) * .22), calc(1 + var(--v, 0) * .16)); transition-duration: .11s; }
+  .listening #bars, .processing #think, .done #check { opacity: 1; }
+  .listening #ball { width: 64px; height: 64px; transform: translate(calc(-92px - var(--v, 0) * 8px), calc(-6px - var(--v, 0) * 10px)) scale(calc(1 + var(--v, 0) * .3)); transition-duration: .12s; }
+
+  .processing #glass { width: 92px; height: 94px; animation: morph 1.6s ease-in-out infinite; }
+  @keyframes morph {
+    0%, 100% { border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%; transform: scale(1); }
+    33%      { border-radius: 56% 44% 46% 54% / 46% 56% 44% 54%; transform: scale(1.05, .95); }
+    66%      { border-radius: 48% 52% 58% 42% / 56% 44% 56% 44%; transform: scale(.95, 1.05); }
+  }
+  .processing #ball { width: 46px; height: 46px; animation: orbit 2.2s linear infinite; }
+  @keyframes orbit { from { transform: rotate(150deg) translate(46px) } to { transform: rotate(510deg) translate(46px) } }
+  .processing .drip { z-index: 2; opacity: 1; animation: drip 1.4s ease-in-out infinite; }
+  .drip.b { width: 7px; height: 7px; animation-delay: -.7s; }
+  @keyframes drip { 0%, 100% { transform: rotate(var(--a)) translate(44px) scale(.6) } 50% { transform: rotate(var(--a)) translate(68px) scale(1) } }
+
+  .done #glass { width: 112px; height: 48px; }
+  .done #ball { width: 56px; height: 56px; transform: translate(46px, 12px); }
+
+  /* anel de água ao cair a gota */
+  #ripple { width: 60px; height: 60px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.35); opacity: 0; }
+  #ripple.go { animation: ripple .55s ease-out; }
+  @keyframes ripple { from { opacity: .9; transform: scale(.4) } to { opacity: 0; transform: scale(2.2) } }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: opacity .2s !important; }
+  }
+</style>
+<div id="stage" class="idle">
+  <div id="ripple" class="c"></div>
+  <div id="ball" class="c ball spring"></div>
+  <div class="c ball drip" style="--a: -40deg"></div>
+  <div class="c ball drip b" style="--a: 140deg"></div>
+  <div id="glass" class="c spring">
+    <div class="face" id="bars"></div>
+    <div class="face" id="think"><i></i><i></i><i></i></div>
+    <svg class="face" id="check" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#0a0a0a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+</div>
+<script>
+  const stage = document.getElementById('stage');
+  const ripple = document.getElementById('ripple');
+  const bars = Array.from({ length: 12 }, () => document.getElementById('bars').appendChild(document.createElement('i')));
+  const peak = bars.map(() => 0);
+
+  function level(v, bands) {
+    stage.style.setProperty('--v', v);
+    bars.forEach((b, i) => {
+      // sobe na hora e desce devagar, como um equalizador
+      peak[i] = v ? Math.max(bands ? bands[i] : v * Math.random(), peak[i] * .65) : 0;
+      b.style.height = (5 + peak[i] * 40) + 'px';
+    });
+  }
+
+  function show(state) {
+    const before = stage.className;
+    stage.className = state;
+    level(0);
+    if (state === 'listening' || before === 'listening') {
+      ripple.classList.remove('go');
+      void ripple.offsetWidth;
+      ripple.classList.add('go');
+    }
+  }
+</script>
+</html>
